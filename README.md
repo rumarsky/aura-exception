@@ -1,93 +1,128 @@
-# aura-error-starter
+# aura-exception
 
+Spring Boot starter для унифицированной обработки HTTP-ошибок на базе `ProblemDetail`.
 
+## Что входит
 
-## Getting started
+- `aura-exception-module`: базовый `AuraException` для бизнес-ошибок.
+- `aura-exception-starter`: автоконфигурация Spring MVC с глобальным обработчиком исключений.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Требования
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+- Java 21
+- Spring Boot 3.3+
+- Servlet-based Spring MVC application
 
-## Add your files
+## Подключение
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
+```xml
+<dependency>
+    <groupId>mlakir</groupId>
+    <artifactId>aura-exception-starter</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+</dependency>
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/mlakir-aura/backend/aura-error-starter.git
-git branch -M main
-git push -uf origin main
+
+Starter автоматически регистрирует:
+
+- `AuraExceptionHandler`
+- `AuraExceptionMapper`
+- `MessageSource` для validation messages из `classpath:errors`
+
+Автоконфигурация активируется только в servlet web application.
+
+## Использование
+
+Бизнес-ошибку можно вернуть через `AuraException`:
+
+```java
+@GetMapping("/orders/{id}")
+public OrderDto getOrder(@PathVariable UUID id) {
+    ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Order not found");
+    detail.setTitle("Order missing");
+    throw new AuraException(HttpStatus.NOT_FOUND, detail);
+}
 ```
 
-## Integrate with your tools
+Для `IllegalArgumentException` starter вернёт `400 Bad Request` с унифицированным `ProblemDetail`.
 
-* [Set up project integrations](https://gitlab.com/mlakir-aura/backend/aura-error-starter/-/settings/integrations)
+Также starter покрывает:
 
-## Collaborate with your team
+- `MethodArgumentNotValidException`
+- `HandlerMethodValidationException`
+- `ConstraintViolationException`
+- `MethodArgumentTypeMismatchException`
+- `HttpMessageNotReadableException`
+- `MissingRequestHeaderException`
+- любой необработанный `Exception` через fallback `500`
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+## Формат ответа
 
-## Test and Deploy
+Пример unexpected error:
 
-Use the built-in continuous integration in GitLab.
+```json
+{
+  "type": "about:blank",
+  "title": "Internal Server Error",
+  "status": 500,
+  "detail": "Произошла неожиданная ошибка.",
+  "instance": "/api/orders",
+  "timestamp": "2026-03-24T10:15:30Z",
+  "errorId": "8f0a1a8c-8a64-4d0a-b5a4-7f5a9b8b3d2d"
+}
+```
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+## Настройки
 
-***
+Все свойства находятся под префиксом `mlakir.aura.exception`.
 
-# Editing this README
+```yaml
+mlakir:
+  aura:
+    exception:
+      default-title: Internal Server Error
+      default-type: about:blank
+      default-detail: Произошла неожиданная ошибка.
+      default-status: 500
+      include-exception-message: false
+      validation-error-title: Validation error
+      validation-error-detail: Ошибка в одном или нескольких полях.
+      validation-error-type: about:blank
+      validation-error-default-field-message: Введите корректные данные
+      constraint-violation-detail: Ошибка в одном или нескольких параметрах.
+      malformed-request-title: Malformed request
+      malformed-request-detail: Тело запроса имеет неверный формат.
+      type-mismatch-title: Invalid parameter
+      type-mismatch-detail: Параметр запроса имеет неверный формат или тип.
+      missing-token-title: Missing token
+      missing-token-detail: Пользователь не аутентифицирован.
+      missing-request-header-title: Missing request header
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## Расширение
 
-## Suggestions for a good README
+При необходимости можно переопределить стандартный `AuraExceptionMapper` своим bean-ом:
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+```java
+@Configuration
+public class ExceptionConfig {
 
-## Name
-Choose a self-explaining name for your project.
+    @Bean
+    AuraExceptionMapper auraExceptionMapper(AuraExceptionProperties properties) {
+        return new AuraExceptionMapper(properties) {
+            @Override
+            public AuraException map(IllegalArgumentException cause) {
+                ProblemDetail detail =
+                    ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Custom mapping");
+                return new AuraException(HttpStatus.BAD_REQUEST, detail);
+            }
+        };
+    }
+}
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+## Сборка
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+```bash
+mvn clean verify
+```

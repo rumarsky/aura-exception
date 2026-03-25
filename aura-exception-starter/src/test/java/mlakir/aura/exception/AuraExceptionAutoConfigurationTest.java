@@ -31,7 +31,6 @@ class AuraExceptionAutoConfigurationTest {
     void shouldNotLoadInNonWebApplication() {
         contextRunner.run(context -> {
             assertThat(context).doesNotHaveBean(AuraExceptionHandler.class);
-            assertThat(context).doesNotHaveBean(AuraExceptionMapper.class);
         });
     }
 
@@ -39,35 +38,47 @@ class AuraExceptionAutoConfigurationTest {
     void shouldLoadDefaultBeansInServletApplication() {
         webContextRunner.run(context -> {
             assertThat(context).hasSingleBean(AuraExceptionHandler.class);
-            assertThat(context).hasSingleBean(AuraExceptionMapper.class);
             assertThat(context).hasSingleBean(AuraProblemDetailFactory.class);
             assertThat(context).hasSingleBean(AuraExceptionProperties.class);
         });
     }
 
     @Test
-    void shouldAllowMapperOverride() {
+    void shouldAllowProblemDetailFactoryOverride() {
         webContextRunner
-            .withUserConfiguration(CustomMapperConfiguration.class)
+            .withUserConfiguration(CustomProblemDetailFactoryConfiguration.class)
             .run(context -> {
-                AuraExceptionMapper mapper = context.getBean(AuraExceptionMapper.class);
-                ProblemDetail problemDetail = mapper.map(new IllegalArgumentException("boom")).getBody();
+                AuraProblemDetailFactory factory = context.getBean(AuraProblemDetailFactory.class);
+                ProblemDetail problemDetail = factory.buildIllegalArgumentError(new IllegalArgumentException("boom"));
 
                 assertThat(problemDetail.getDetail()).isEqualTo("custom");
             });
     }
 
+    @Test
+    void shouldBindIllegalArgumentProperties() {
+        webContextRunner
+            .withPropertyValues(
+                "mlakir.aura.exception.illegal-argument-title=Custom bad request",
+                "mlakir.aura.exception.illegal-argument-detail=Custom invalid input"
+            )
+            .run(context -> {
+                AuraExceptionProperties properties = context.getBean(AuraExceptionProperties.class);
+
+                assertThat(properties.getIllegalArgumentTitle()).isEqualTo("Custom bad request");
+                assertThat(properties.getIllegalArgumentDetail()).isEqualTo("Custom invalid input");
+            });
+    }
+
     @Configuration(proxyBeanMethods = false)
-    static class CustomMapperConfiguration {
+    static class CustomProblemDetailFactoryConfiguration {
 
         @Bean
-        AuraExceptionMapper auraExceptionMapper(AuraExceptionProperties properties) {
-            return new AuraExceptionMapper(properties) {
+        AuraProblemDetailFactory auraProblemDetailFactory(AuraExceptionProperties properties) {
+            return new AuraProblemDetailFactory(properties) {
                 @Override
-                public AuraException map(IllegalArgumentException cause) {
-                    ProblemDetail problemDetail =
-                        ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "custom");
-                    return new AuraException(HttpStatus.BAD_REQUEST, problemDetail);
+                public ProblemDetail buildIllegalArgumentError(IllegalArgumentException ex) {
+                    return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "custom");
                 }
             };
         }

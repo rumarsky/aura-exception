@@ -43,6 +43,11 @@ public class AuraExceptionProperties {
 
     private String typeMismatchDetail = "Параметр запроса имеет неверный формат или тип.";
 
+    private String illegalArgumentTitle = "Bad Request";
+
+    private String illegalArgumentDetail = "Запрос некорректен, поскольку выбранные параметры "
+        + "указаны неверно или произошла функциональная ошибка.";
+
     private String missingTokenTitle = "Missing token";
 
     private String missingTokenDetail = "Пользователь не аутентифицирован.";

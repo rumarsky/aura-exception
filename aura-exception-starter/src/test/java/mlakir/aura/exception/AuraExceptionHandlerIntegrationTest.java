@@ -62,6 +62,20 @@ class AuraExceptionHandlerIntegrationTest {
     }
 
     @Test
+    void shouldHandleIllegalArgumentException() throws Exception {
+        mockMvc.perform(get("/test/illegal-argument"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.title").value("Bad Request"))
+            .andExpect(jsonPath("$.detail").value(
+                "Запрос некорректен, поскольку выбранные параметры "
+                    + "указаны неверно или произошла функциональная ошибка."
+            ))
+            .andExpect(jsonPath("$.message").value("bad input"))
+            .andExpect(jsonPath("$.instance").value("/test/illegal-argument"))
+            .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    @Test
     void shouldHideInternalMessageByDefault() throws Exception {
         mockMvc.perform(get("/test/unexpected"))
             .andExpect(status().isInternalServerError())
@@ -109,6 +123,11 @@ class AuraExceptionHandlerIntegrationTest {
         @GetMapping("/unexpected")
         String unexpected() {
             throw new IllegalStateException("secret internal state");
+        }
+
+        @GetMapping("/illegal-argument")
+        String illegalArgument() {
+            throw new IllegalArgumentException("bad input");
         }
     }
 

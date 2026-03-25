@@ -19,18 +19,14 @@ import org.springframework.web.context.request.*;
 import org.springframework.web.method.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.*;
 
-@Slf4j
 @RestControllerAdvice
 @RequiredArgsConstructor
 public class AuraExceptionHandler extends ResponseEntityExceptionHandler {
-
-    private final AuraExceptionMapper mapper;
 
     private final AuraProblemDetailFactory problemDetailFactory;
 
     @ExceptionHandler(AuraException.class)
     public ProblemDetail handleAuraException(AuraException ex, HttpServletRequest request) {
-        log.error("Application exception: {}", ex.getMessage(), ex);
         return enrich(ex.getBody(), request);
     }
 
@@ -48,7 +44,6 @@ public class AuraExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(withRequest(auraException.getBody(), request));
         }
 
-        log.warn("Framework error response: {}", ex.getMessage(), ex);
         return ResponseEntity
             .status(status)
             .headers(headers)
@@ -56,13 +51,12 @@ public class AuraExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ProblemDetail> handleRuntimeException(
+    public ResponseEntity<ProblemDetail> handleIllegalArgumentException(
         IllegalArgumentException ex,
         HttpServletRequest request
     ) {
-        AuraException mappedException = mapper.map(ex);
-        return ResponseEntity.status(mappedException.getStatusCode())
-            .body(handleAuraException(mappedException, request));
+        return ResponseEntity.badRequest()
+            .body(enrich(problemDetailFactory.buildIllegalArgumentError(ex), request));
     }
 
     @Override
@@ -83,7 +77,6 @@ public class AuraExceptionHandler extends ResponseEntityExceptionHandler {
         @NonNull HttpStatusCode status,
         @NonNull WebRequest request
     ) {
-        log.error("Method validation exception: {}", ex.getMessage(), ex);
         ProblemDetail problemDetail = problemDetailFactory.buildMethodValidationError(ex, status);
 
         return handleExceptionInternal(
@@ -99,7 +92,6 @@ public class AuraExceptionHandler extends ResponseEntityExceptionHandler {
         ConstraintViolationException ex,
         HttpServletRequest request
     ) {
-        log.error("Constraint violation exception: {}", ex.getMessage(), ex);
         ProblemDetail problemDetail = problemDetailFactory.buildConstraintViolationError(ex);
         return ResponseEntity.badRequest().body(enrich(problemDetail, request));
     }
@@ -112,7 +104,6 @@ public class AuraExceptionHandler extends ResponseEntityExceptionHandler {
         @NonNull HttpStatusCode status,
         @NonNull WebRequest request
     ) {
-        log.error("Method argument type mismatch: {}", ex.getMessage(), ex);
         ProblemDetail problemDetail = problemDetailFactory.buildTypeMismatchError(ex, status);
 
         return handleExceptionInternal(
@@ -131,7 +122,6 @@ public class AuraExceptionHandler extends ResponseEntityExceptionHandler {
         @NonNull HttpStatusCode status,
         @NonNull WebRequest request
     ) {
-        log.error("Request body is not readable: {}", ex.getMessage(), ex);
         ProblemDetail problemDetail = problemDetailFactory.buildMalformedRequestError(status);
 
         return handleExceptionInternal(
@@ -157,7 +147,6 @@ public class AuraExceptionHandler extends ResponseEntityExceptionHandler {
     ) {
 
         String errorId = UUID.randomUUID().toString();
-        log.error("Unhandled exception [{}]: {}", errorId, ex.getClass(), ex);
         ProblemDetail problemDetail = problemDetailFactory.buildUnexpectedError(ex);
         problemDetail.setProperty("errorId", errorId);
 

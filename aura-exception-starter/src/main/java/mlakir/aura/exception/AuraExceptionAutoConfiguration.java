@@ -11,7 +11,6 @@ import org.springframework.context.annotation.*;
 import org.springframework.web.servlet.*;
 import org.springframework.web.servlet.mvc.method.annotation.*;
 
-@Slf4j
 @AutoConfiguration
 @AutoConfigureAfter(WebMvcAutoConfiguration.class)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -26,12 +25,6 @@ public class AuraExceptionAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public AuraExceptionMapper auraExceptionMapper(AuraExceptionProperties properties) {
-        return new AuraExceptionMapper(properties);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
     public AuraProblemDetailFactory auraProblemDetailFactory(AuraExceptionProperties properties) {
         return new AuraProblemDetailFactory(properties);
     }
@@ -39,15 +32,9 @@ public class AuraExceptionAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public AuraExceptionHandler auraExceptionHandler(
-        AuraExceptionMapper mapper,
         AuraProblemDetailFactory problemDetailFactory
     ) {
-        return new AuraExceptionHandler(mapper, problemDetailFactory);
-    }
-
-    @PostConstruct
-    public void init() {
-        log.debug("aura-exception-starter initialized");
+        return new AuraExceptionHandler(problemDetailFactory);
     }
 
 }

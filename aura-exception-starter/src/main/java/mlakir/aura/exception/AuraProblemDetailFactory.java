@@ -1,6 +1,5 @@
 package mlakir.aura.exception;
 
-import java.time.*;
 import java.util.*;
 
 import jakarta.validation.*;
@@ -57,6 +56,17 @@ public class AuraProblemDetailFactory {
         return problemDetail;
     }
 
+    public ProblemDetail buildIllegalArgumentError(IllegalArgumentException ex) {
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+            HttpStatus.BAD_REQUEST,
+            properties.getIllegalArgumentDetail()
+        );
+        problemDetail.setTitle(properties.getIllegalArgumentTitle());
+        problemDetail.setType(properties.getDefaultType());
+        problemDetail.setProperty("message", ex.getMessage());
+        return problemDetail;
+    }
+
     public ProblemDetail buildTypeMismatchError(
         TypeMismatchException ex,
         HttpStatusCode status
@@ -105,7 +115,6 @@ public class AuraProblemDetailFactory {
         problemDetail.setType(properties.getDefaultType());
         problemDetail.setTitle(properties.getDefaultTitle());
         problemDetail.setDetail(properties.getDefaultDetail());
-        problemDetail.setProperty("timestamp", Instant.now());
         if (properties.isIncludeExceptionMessage() && ex.getMessage() != null) {
             problemDetail.setProperty("message", ex.getMessage());
         }

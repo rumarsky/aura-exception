@@ -26,7 +26,6 @@ Spring Boot starter для унифицированной обработки HTT
 Starter автоматически регистрирует:
 
 - `AuraExceptionHandler`
-- `AuraExceptionMapper`
 - `MessageSource` для validation messages из `classpath:errors`
 
 Автоконфигурация активируется только в servlet web application.
@@ -94,6 +93,8 @@ mlakir:
       malformed-request-detail: Тело запроса имеет неверный формат.
       type-mismatch-title: Invalid parameter
       type-mismatch-detail: Параметр запроса имеет неверный формат или тип.
+      illegal-argument-title: Bad Request
+      illegal-argument-detail: Запрос некорректен, поскольку выбранные параметры указаны неверно или произошла функциональная ошибка.
       missing-token-title: Missing token
       missing-token-detail: Пользователь не аутентифицирован.
       missing-request-header-title: Missing request header
@@ -101,25 +102,7 @@ mlakir:
 
 ## Расширение
 
-При необходимости можно переопределить стандартный `AuraExceptionMapper` своим bean-ом:
-
-```java
-@Configuration
-public class ExceptionConfig {
-
-    @Bean
-    AuraExceptionMapper auraExceptionMapper(AuraExceptionProperties properties) {
-        return new AuraExceptionMapper(properties) {
-            @Override
-            public AuraException map(IllegalArgumentException cause) {
-                ProblemDetail detail =
-                    ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Custom mapping");
-                return new AuraException(HttpStatus.BAD_REQUEST, detail);
-            }
-        };
-    }
-}
-```
+При необходимости можно переопределить стандартный `AuraProblemDetailFactory` своим bean-ом.
 
 ## Сборка
 
